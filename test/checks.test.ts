@@ -94,6 +94,26 @@ describe("dead-path", () => {
     expect(dead).toBeDefined();
     expect(dead!.severity).toBe("warn");
   });
+
+  it("does not flag a competing package manager's lockfile", async () => {
+    // Docs commonly list every lockfile as alternatives; a repo has only one.
+    const f = await lint(
+      "Update the lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`).",
+    );
+    expect(f.some((x) => x.rule === "dead-path")).toBe(false);
+  });
+
+  it("does not flag a lockfile named with a Windows-style path", async () => {
+    const f = await lint("See `sub\\\\dir\\\\yarn.lock` for details.");
+    expect(f.some((x) => x.rule === "dead-path")).toBe(false);
+  });
+
+  it("still flags a non-lockfile missing path in the same sentence", async () => {
+    const f = await lint("See `yarn.lock` and `src/nope.ts`.");
+    const dead = f.filter((x) => x.rule === "dead-path");
+    expect(dead.length).toBe(1);
+    expect(dead[0]!.message).toContain("src/nope.ts");
+  });
 });
 
 describe("case-mismatch-path", () => {
