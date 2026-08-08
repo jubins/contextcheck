@@ -14,6 +14,8 @@ const SCOPED_PKG_RE = /^@[a-z0-9-~][a-z0-9-._~]*\/[a-z0-9-._~]+$/i;
 const GLOB_CHARS = /[*?[\]{}]|\*\*/;
 /** A path separator that is not part of a URL scheme. */
 const HAS_SEPARATOR = /[/\\]/;
+/** A token consisting only of separators, e.g. `/` — never a real path. */
+const ONLY_SEPARATORS = /^[/\\]+$/;
 const TRAILING_PUNCT = /[.,;:!?)\]'"]+$/;
 const LEADING_PUNCT = /^[('"]+/;
 
@@ -35,6 +37,10 @@ export function assessPath(rawToken: string): PathAssessment {
   const miss: PathAssessment = { isPath: false, confidence: "low", value };
 
   if (value.length === 0) return miss;
+  // A token that is nothing but separators names no file. These show up when
+  // inline-code spans are stripped from prose like `.tsx`/`.ts`, leaving the
+  // slash between them as a bare token.
+  if (ONLY_SEPARATORS.test(value)) return miss;
   if (URL_RE.test(value)) return miss;
   if (SCOPED_PKG_RE.test(value)) return miss;
   // Protocol-relative or bare-domain-looking tokens.
