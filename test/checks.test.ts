@@ -164,6 +164,23 @@ describe("undocumented-task", () => {
     expect(f.some((x) => x.rule === "undocumented-task")).toBe(false);
   });
 
+  it("stays quiet on an empty context file", async () => {
+    // A blank placeholder makes no claims, so there is no drift to report.
+    const f = await lint("", "npm-repo");
+    expect(f.some((x) => x.rule === "undocumented-task")).toBe(false);
+  });
+
+  it("stays quiet on a whitespace-only context file", async () => {
+    const f = await lint("\n\n   \n\t\n", "npm-repo");
+    expect(f.some((x) => x.rule === "undocumented-task")).toBe(false);
+  });
+
+  it("still flags a file that has content but no commands", async () => {
+    // Non-empty prose documents nothing runnable — that is real drift.
+    const f = await lint("# Project\n\nSome prose about the repo.\n", "npm-repo");
+    expect(f.some((x) => x.rule === "undocumented-task")).toBe(true);
+  });
+
   it("does not flag tasks the repo doesn't define", async () => {
     // npm-repo has no `typecheck` or `dev` script, so those aren't flagged.
     const f = await lint("```bash\nnpm run build\nnpm test\nnpm run lint\n```", "npm-repo");

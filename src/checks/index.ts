@@ -151,6 +151,10 @@ export function checkUndocumentedTask(
   ctx: CheckContext,
 ): Finding[] {
   if (ctx.tasks.size === 0) return [];
+  // An empty context file makes no claims to be inconsistent with, so there is
+  // no drift to report. Listing every task the repo defines would turn a blank
+  // placeholder into a wall of findings that says nothing about the repo.
+  if (ctx.source !== undefined && ctx.source.trim() === "") return [];
   // Which tasks does the context file actually reference?
   const documented = new Set<string>();
   for (const claim of claims) {
