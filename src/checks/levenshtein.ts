@@ -29,14 +29,19 @@ export function levenshtein(a: string, b: string): number {
 /**
  * Find the closest candidate to `target` within `maxDistance` edits. Returns
  * the best match, or undefined if nothing is close enough.
+ *
+ * The budget is additionally capped at half the target's length: three edits
+ * on a four-letter word rewrites most of it, which is how `test` used to
+ * suggest `dev`. Real typos are within one or two edits of their intent.
  */
 export function closestMatch(
   target: string,
   candidates: Iterable<string>,
   maxDistance = 3,
 ): string | undefined {
+  const budget = Math.min(maxDistance, Math.floor(target.length / 2));
   let best: string | undefined;
-  let bestDist = maxDistance + 1;
+  let bestDist = budget + 1;
   for (const candidate of candidates) {
     const d = levenshtein(target, candidate);
     if (d < bestDist) {
@@ -44,5 +49,5 @@ export function closestMatch(
       best = candidate;
     }
   }
-  return bestDist <= maxDistance ? best : undefined;
+  return bestDist <= budget ? best : undefined;
 }

@@ -26,6 +26,19 @@ describe("levenshtein / closestMatch", () => {
   it("returns undefined when nothing is close enough", () => {
     expect(closestMatch("deploy", ["build", "test"], 3)).toBeUndefined();
   });
+
+  it("caps the budget at half the target length for short words", () => {
+    // `test` -> `dev` is 3 edits: within the flat threshold but a rewrite,
+    // not a typo. Half of `test` allows 2, so it is rejected.
+    expect(levenshtein("test", "dev")).toBe(3);
+    expect(closestMatch("test", ["dev", "build", "lint"], 3)).toBeUndefined();
+  });
+
+  it("still matches genuine typos under the scaled budget", () => {
+    expect(closestMatch("lnit", ["lint", "dev"], 3)).toBe("lint");
+    expect(closestMatch("typcheck", ["typecheck", "dev"], 3)).toBe("typecheck");
+    expect(closestMatch("tests", ["test", "dev"], 3)).toBe("test");
+  });
 });
 
 describe("commandTarget", () => {
@@ -64,6 +77,16 @@ describe("stale-command", () => {
   it("does not flag package-manager builtins", async () => {
     const f = await lint("```bash\nnpm install && npm ci\n```");
     expect(f.some((x) => x.rule === "stale-command")).toBe(false);
+  });
+
+  it("flags a missing task without suggesting an unrelated one", async () => {
+    // pnpm-repo defines build/dev but no test. `test` -> `dev` is 3 edits;
+    // reporting it as "did you mean" was noise, but the finding still stands.
+    const f = await lint("```bash\npnpm run test\n```", "pnpm-repo");
+    const stale = f.find((x) => x.rule === "stale-command");
+    expect(stale).toBeDefined();
+    expect(stale!.suggestion).toBeUndefined();
+    expect(stale!.fixable).toBe(false);
   });
 
   it("no suggestion when nothing is within 3 edits", async () => {
