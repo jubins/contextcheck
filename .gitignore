@@ -17,3 +17,5 @@ test/fixtures/gradle-repo/.gradle/
 
 # Blog drafts live outside this repo
 blog/
+
+.claude/
