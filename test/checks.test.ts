@@ -26,6 +26,19 @@ describe("levenshtein / closestMatch", () => {
   it("returns undefined when nothing is close enough", () => {
     expect(closestMatch("deploy", ["build", "test"], 3)).toBeUndefined();
   });
+
+  it("caps the budget at half the target length for short words", () => {
+    // `test` -> `dev` is 3 edits: within the flat threshold but a rewrite,
+    // not a typo. Half of `test` allows 2, so it is rejected.
+    expect(levenshtein("test", "dev")).toBe(3);
+    expect(closestMatch("test", ["dev", "build", "lint"], 3)).toBeUndefined();
+  });
+
+  it("still matches genuine typos under the scaled budget", () => {
+    expect(closestMatch("lnit", ["lint", "dev"], 3)).toBe("lint");
+    expect(closestMatch("typcheck", ["typecheck", "dev"], 3)).toBe("typecheck");
+    expect(closestMatch("tests", ["test", "dev"], 3)).toBe("test");
+  });
 });
 
 describe("commandTarget", () => {
@@ -66,6 +79,16 @@ describe("stale-command", () => {
     expect(f.some((x) => x.rule === "stale-command")).toBe(false);
   });
 
+  it("flags a missing task without suggesting an unrelated one", async () => {
+    // pnpm-repo defines build/dev but no test. `test` -> `dev` is 3 edits;
+    // reporting it as "did you mean" was noise, but the finding still stands.
+    const f = await lint("```bash\npnpm run test\n```", "pnpm-repo");
+    const stale = f.find((x) => x.rule === "stale-command");
+    expect(stale).toBeDefined();
+    expect(stale!.suggestion).toBeUndefined();
+    expect(stale!.fixable).toBe(false);
+  });
+
   it("no suggestion when nothing is within 3 edits", async () => {
     const f = await lint("```bash\nnpm run deployment\n```");
     const stale = f.find((x) => x.rule === "stale-command");
@@ -93,6 +116,26 @@ describe("dead-path", () => {
     const dead = f.find((x) => x.rule === "dead-path");
     expect(dead).toBeDefined();
     expect(dead!.severity).toBe("warn");
+  });
+
+  it("does not flag a competing package manager's lockfile", async () => {
+    // Docs commonly list every lockfile as alternatives; a repo has only one.
+    const f = await lint(
+      "Update the lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`).",
+    );
+    expect(f.some((x) => x.rule === "dead-path")).toBe(false);
+  });
+
+  it("does not flag a lockfile named with a Windows-style path", async () => {
+    const f = await lint("See `sub\\\\dir\\\\yarn.lock` for details.");
+    expect(f.some((x) => x.rule === "dead-path")).toBe(false);
+  });
+
+  it("still flags a non-lockfile missing path in the same sentence", async () => {
+    const f = await lint("See `yarn.lock` and `src/nope.ts`.");
+    const dead = f.filter((x) => x.rule === "dead-path");
+    expect(dead.length).toBe(1);
+    expect(dead[0]!.message).toContain("src/nope.ts");
   });
 });
 
@@ -162,6 +205,23 @@ describe("undocumented-task", () => {
       "npm-repo",
     );
     expect(f.some((x) => x.rule === "undocumented-task")).toBe(false);
+  });
+
+  it("stays quiet on an empty context file", async () => {
+    // A blank placeholder makes no claims, so there is no drift to report.
+    const f = await lint("", "npm-repo");
+    expect(f.some((x) => x.rule === "undocumented-task")).toBe(false);
+  });
+
+  it("stays quiet on a whitespace-only context file", async () => {
+    const f = await lint("\n\n   \n\t\n", "npm-repo");
+    expect(f.some((x) => x.rule === "undocumented-task")).toBe(false);
+  });
+
+  it("still flags a file that has content but no commands", async () => {
+    // Non-empty prose documents nothing runnable — that is real drift.
+    const f = await lint("# Project\n\nSome prose about the repo.\n", "npm-repo");
+    expect(f.some((x) => x.rule === "undocumented-task")).toBe(true);
   });
 
   it("does not flag tasks the repo doesn't define", async () => {

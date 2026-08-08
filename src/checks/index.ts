@@ -1,9 +1,11 @@
+import { basename } from "node:path";
 import type { Claim, Finding } from "../types.js";
 import type { Resolver, TaskInfo, PackageManager } from "../resolve/types.js";
 import { PathResolver } from "../resolve/path.js";
 import { closestMatch } from "./levenshtein.js";
 import { commandTarget } from "./command-target.js";
 import { TOOL_CATEGORIES } from "../extract/patterns.js";
+import { LOCKFILE_NAMES } from "../resolve/npm.js";
 import type { StalenessInfo } from "../git/index.js";
 
 /** Everything a checker needs about the repo, gathered once. */
@@ -76,6 +78,10 @@ export async function checkDeadPath(
   const findings: Finding[] = [];
   for (const claim of claims) {
     if (claim.kind !== "path") continue;
+    // A repo has one lockfile; docs routinely list the others as alternatives
+    // ("update the appropriate lockfile: package-lock.json, pnpm-lock.yaml,
+    // yarn.lock"). Their absence is the normal state, not drift.
+    if (LOCKFILE_NAMES.has(basename(claim.value.replace(/\\/g, "/")))) continue;
     const res = await ctx.pathResolver.resolve(claim.value);
     if (res.status === "exists") continue;
 
@@ -151,6 +157,10 @@ export function checkUndocumentedTask(
   ctx: CheckContext,
 ): Finding[] {
   if (ctx.tasks.size === 0) return [];
+  // An empty context file makes no claims to be inconsistent with, so there is
+  // no drift to report. Listing every task the repo defines would turn a blank
+  // placeholder into a wall of findings that says nothing about the repo.
+  if (ctx.source !== undefined && ctx.source.trim() === "") return [];
   // Which tasks does the context file actually reference?
   const documented = new Set<string>();
   for (const claim of claims) {

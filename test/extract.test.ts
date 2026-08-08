@@ -182,6 +182,16 @@ const cases: Case[] = [
     md: "## src/api/routes.ts",
     paths: ["src/api/routes.ts"],
   },
+  {
+    name: "prose trap: slash between inline-code spans is not a path",
+    md: "Prefer TypeScript (`.tsx`/`.ts`) for new components.",
+    paths: [],
+  },
+  {
+    name: "prose trap: bare separator is not a path",
+    md: "Use / to separate segments.",
+    paths: [],
+  },
 ];
 
 describe("extractClaims", () => {
