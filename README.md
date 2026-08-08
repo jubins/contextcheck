@@ -122,7 +122,7 @@ ANTHROPIC_API_KEY=sk-... contextcheck --explain
 | `dead-path` | Error / Warning | A referenced path doesn't exist. Error for explicit paths, warning for prose mentions. |
 | `case-mismatch-path` | Error | A path exists but with different casing — breaks case-sensitive CI. |
 | `wrong-package-manager` | Info | A command uses `npm` while the repo's lockfile is pnpm/yarn/bun. |
-| `undocumented-task` | Info | The repo defines an important task (`test`/`build`/`lint`/`typecheck`/`dev`) the context file never mentions. |
+| `undocumented-task` | Info | The repo defines an important task (`test`/`build`/`lint`/`typecheck`/`dev`) the context file never mentions. Skipped for an empty context file. |
 | `tool-mismatch` | Warning | The context file names a tool (e.g. Jest) while the repo uses a competitor (e.g. Vitest). |
 | `oversized` | Warning | The context file exceeds 150 lines; reports the largest sections. |
 | `staleness` | Info / Warning | Many commits (esp. manifest-touching) have landed since the context file changed. Info above 10, warning above 30. |
